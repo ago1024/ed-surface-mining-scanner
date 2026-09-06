@@ -1,0 +1,33 @@
+## .NET build output
+bin/
+obj/
+
+## Visual Studio / Rider files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## VS Code
+.vscode/
+
+## JetBrains Rider
+.idea/
+*.sln.iml
+
+## Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]uild/
+
+## NuGet
+*.nupkg
+**/packages/*
+!**/packages/build/
+
+## Misc OS files
+.DS_Store
+Thumbs.db
