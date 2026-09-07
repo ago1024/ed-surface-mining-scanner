@@ -24,8 +24,7 @@ partial class AppForm
 
     // Circle group
     private GroupBox groupBoxCircle;
-    private RadioButton rbCenterCurrent;
-    private RadioButton rbCenterManual;
+    private CheckBox cbCenterCurrent;
     private NumericUpDown numManualLat;
     private NumericUpDown numManualLon;
     private NumericUpDown numRadiusKm;
@@ -135,51 +134,43 @@ partial class AppForm
 
         groupBoxStatus.Controls.Add(statusGrid);
 
-        groupBoxCircle = new GroupBox { Text = "Surcace Mining Location", Dock = DockStyle.Fill };
-        var circleLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, /*Padding = new Padding(6)*/ };
-        for (int i = 0; i < circleLayout.ColumnCount; i++) circleLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / circleLayout.ColumnCount));
-        for (int i = 0; i < circleLayout.RowCount; i++) circleLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / circleLayout.RowCount));
+        groupBoxCircle = new GroupBox { Text = "Surface Mining Location", Dock = DockStyle.Fill };
 
-        rbCenterCurrent = new RadioButton { Text = "Use current position", Checked = true, AutoSize = true, Anchor = AnchorStyles.Left };
-        rbCenterManual = new RadioButton { Text = "Manual lat/lon", AutoSize = true, Anchor = AnchorStyles.Left };
-
+        numRadiusKm = new NumericUpDown { Minimum = 0.1m, Maximum = 500m, DecimalPlaces = 3, Increment = 0.1m, Value = 6.5m, Width = 90, Padding = new Padding(0, 6, 4, 0) };
+        cbCenterCurrent = new CheckBox { Text = "Use current position as center", Checked = true, AutoSize = true, Anchor = AnchorStyles.Left };
         numManualLat = new NumericUpDown { Minimum = -90, Maximum = 90, DecimalPlaces = 6, Increment = 0.0001m, Width = 110, Enabled = false };
         numManualLon = new NumericUpDown { Minimum = -180, Maximum = 180, DecimalPlaces = 6, Increment = 0.0001m, Width = 110, Enabled = false };
-        numRadiusKm = new NumericUpDown { Minimum = 0.1m, Maximum = 500m, DecimalPlaces = 3, Increment = 0.1m, Value = 6.5m, Width = 90 };
 
-        btnSetCircle = new Button { Text = "Set / Update Circle", AutoSize = true, Anchor = AnchorStyles.Left };
+        var circleLayout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
 
-        progressBarCoverage = new ProgressBar { Minimum = 0, Maximum = 1000, Dock = DockStyle.Fill };
-        lblCoveragePercent = new Label { Text = "0.0%", AutoSize = false, Width = 70, TextAlign = ContentAlignment.MiddleRight };
-
-        var centerRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        centerRow.Controls.Add(rbCenterCurrent);
-        centerRow.Controls.Add(rbCenterManual);
-        circleLayout.Controls.Add(centerRow, 0, 0);
-        circleLayout.SetColumnSpan(centerRow, 2);
+        var cbRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
+        cbRow.Controls.Add(cbCenterCurrent);
+        circleLayout.Controls.Add(cbRow);
 
         var latLonRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        latLonRow.Controls.Add(new Label { Text = "Radius (km):", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) });
-        latLonRow.Controls.Add(numRadiusKm);
         latLonRow.Controls.Add(new Label { Text = "Lat:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) });
         latLonRow.Controls.Add(numManualLat);
         latLonRow.Controls.Add(new Label { Text = "Lon:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 6, 4, 0) });
         latLonRow.Controls.Add(numManualLon);
-        circleLayout.Controls.Add(latLonRow, 0, 1);
-        circleLayout.SetColumnSpan(latLonRow, 2);
+        circleLayout.Controls.Add(latLonRow);
 
-        var buttonsRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        buttonsRow.Controls.Add(btnSetCircle);
-        circleLayout.Controls.Add(buttonsRow, 0, 2);
+        btnSetCircle = new Button { Text = "Set New Location Center", AutoSize = true, Anchor = AnchorStyles.Left };
 
-        var coverageRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = false };
-        var coverageLabel = new Label { Text = "Coverage:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) };
-        coverageRow.Controls.Add(coverageLabel);
-        progressBarCoverage.Width = 260;
+        var circleRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
+        circleRow.Controls.Add(new Label { Text = "Radius (km):", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) });
+        circleRow.Controls.Add(numRadiusKm);
+        circleRow.Controls.Add(btnSetCircle);
+        circleLayout.Controls.Add(circleRow);
+
+        progressBarCoverage = new ProgressBar { Minimum = 0, Maximum = 1000, Dock = DockStyle.Fill };
+        lblCoveragePercent = new Label { Text = "0.0%", AutoSize = false, Width = 70, TextAlign = ContentAlignment.MiddleRight };
+
+        var coverageRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
+        coverageRow.Controls.Add(new Label { Text = "Coverage:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) });
+        progressBarCoverage.Width = 200;
         coverageRow.Controls.Add(progressBarCoverage);
         coverageRow.Controls.Add(lblCoveragePercent);
-        circleLayout.Controls.Add(coverageRow, 0, 3);
-        circleLayout.SetColumnSpan(coverageRow, 2);
+        circleLayout.Controls.Add(coverageRow);
 
         groupBoxCircle.Controls.Add(circleLayout);
 

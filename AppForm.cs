@@ -55,8 +55,7 @@ public partial class AppForm : Form
         setSaveDirMenuItem.Click += OnSetSaveDirectory;
         exitMenuItem.Click += (_, _) => Close();
 
-        rbCenterCurrent.CheckedChanged += (_, _) => UpdateManualInputsEnabled();
-        rbCenterManual.CheckedChanged += (_, _) => UpdateManualInputsEnabled();
+        cbCenterCurrent.CheckedChanged += (_, _) => UpdateManualInputsEnabled();
         UpdateManualInputsEnabled();
 
         numRadiusKm.ValueChanged += OnRadiusChanged;
@@ -157,8 +156,8 @@ public partial class AppForm : Form
 
     private void UpdateManualInputsEnabled()
     {
-        numManualLat.Enabled = rbCenterManual.Checked;
-        numManualLon.Enabled = rbCenterManual.Checked;
+        numManualLat.Enabled = !cbCenterCurrent.Checked;
+        numManualLon.Enabled = !cbCenterCurrent.Checked;
     }
 
     private void OnRadiusChanged(object? sender, EventArgs e)
@@ -173,7 +172,7 @@ public partial class AppForm : Form
         double centerLat, centerLon;
         string? planetName = _status.BodyName;
 
-        if (rbCenterCurrent.Checked)
+        if (cbCenterCurrent.Checked)
         {
             if (!_status.HasPosition || string.IsNullOrEmpty(planetName))
             {
