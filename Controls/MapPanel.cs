@@ -99,15 +99,12 @@ public sealed class MapPanel : Panel
             }
         }
 
-        // Current position + distance-to-center line.
+        // Current position.
         if (onSamePlanet)
         {
             double refRadius = planetRadiusM!.Value;
             var (x, y) = GeoMath.ToLocalMeters(circle.CenterLatitude, circle.CenterLongitude, _status!.Latitude!.Value, _status.Longitude!.Value, refRadius);
             var posPx = WorldToPixel(x, y);
-
-            using (var pen = new Pen(Color.FromArgb(140, 120, 200, 255), 1f) { DashStyle = DashStyle.Dot })
-                g.DrawLine(pen, centerPx, posPx);
 
             using (var brush = new SolidBrush(Color.FromArgb(255, 90, 220, 255)))
             {
