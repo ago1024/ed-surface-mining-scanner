@@ -29,15 +29,17 @@ public sealed class ScanCircle
     public double CenterLatitude { get; }
     public double CenterLongitude { get; }
     public double RadiusKm { get; private set; }
+    public int LocationNumber { get; }
 
     public IReadOnlyList<(double Lat, double Lon)> Samples => _samples;
 
-    public ScanCircle(string planetName, double centerLat, double centerLon, double radiusKm, double planetRadiusMeters)
+    public ScanCircle(string planetName, double centerLat, double centerLon, double radiusKm, double planetRadiusMeters, int locationNumber)
     {
         PlanetName = planetName;
         CenterLatitude = centerLat;
         CenterLongitude = centerLon;
         RadiusKm = radiusKm;
+        LocationNumber = locationNumber;
         _planetRadiusMeters = planetRadiusMeters;
         RebuildInCircleMask();
     }

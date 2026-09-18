@@ -24,11 +24,9 @@ partial class AppForm
 
     // Circle group
     private GroupBox groupBoxCircle;
-    private CheckBox cbCenterCurrent;
-    private NumericUpDown numManualLat;
-    private NumericUpDown numManualLon;
-    private NumericUpDown numRadiusKm;
     private Button btnSetCircle;
+    private NumericUpDown numRadiusKm;
+    private Label lblCircleInfo;
     private ProgressBar progressBarCoverage;
     private Label lblCoveragePercent;
 
@@ -37,16 +35,13 @@ partial class AppForm
 
     // POI group
     private GroupBox groupBoxPoi;
-    private TextBox txtPoiName;
-    private Button btnAddCurrent;
-    private NumericUpDown numDistanceKm;
-    private NumericUpDown numBearingDeg;
-    private Button btnAddByDistanceBearing;
+    private Button btnAddPoi;
     private ListView lvPois;
     private ColumnHeader colName;
     private ColumnHeader colPlanet;
     private ColumnHeader colLat;
     private ColumnHeader colLon;
+    private ColumnHeader colLocationNumber;
     private ContextMenuStrip poiContextMenu;
     private ToolStripMenuItem renamePoiMenuItem;
     private ToolStripMenuItem removePoiMenuItem;
@@ -134,33 +129,21 @@ partial class AppForm
 
         groupBoxStatus.Controls.Add(statusGrid);
 
-        groupBoxCircle = new GroupBox { Text = "Surface Mining Location", Dock = DockStyle.Fill };
+        groupBoxCircle = new GroupBox { Text = "Planetary Mining Location", Dock = DockStyle.Fill };
 
-        numRadiusKm = new NumericUpDown { Minimum = 0.1m, Maximum = 500m, DecimalPlaces = 3, Increment = 0.1m, Value = 6.5m, Width = 90, Padding = new Padding(0, 6, 4, 0) };
-        cbCenterCurrent = new CheckBox { Text = "Use current position as center", Checked = true, AutoSize = true, Anchor = AnchorStyles.Left };
-        numManualLat = new NumericUpDown { Minimum = -90, Maximum = 90, DecimalPlaces = 6, Increment = 0.0001m, Width = 110, Enabled = false };
-        numManualLon = new NumericUpDown { Minimum = -180, Maximum = 180, DecimalPlaces = 6, Increment = 0.0001m, Width = 110, Enabled = false };
+        btnSetCircle = new Button { Text = "New Mining Location", AutoSize = true, Anchor = AnchorStyles.Left };
+        numRadiusKm = new NumericUpDown { Minimum = 0.1m, Maximum = 500m, DecimalPlaces = 3, Increment = 0.1m, Value = 6.5m, Width = 90, Enabled = false };
+        lblCircleInfo = new Label { Text = "No mining location set.", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 0, 0) };
 
         var circleLayout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
 
-        var cbRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        cbRow.Controls.Add(cbCenterCurrent);
-        circleLayout.Controls.Add(cbRow);
-
-        var latLonRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        latLonRow.Controls.Add(new Label { Text = "Lat:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) });
-        latLonRow.Controls.Add(numManualLat);
-        latLonRow.Controls.Add(new Label { Text = "Lon:", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 6, 4, 0) });
-        latLonRow.Controls.Add(numManualLon);
-        circleLayout.Controls.Add(latLonRow);
-
-        btnSetCircle = new Button { Text = "Set New Location Center", AutoSize = true, Anchor = AnchorStyles.Left };
-
         var circleRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
-        circleRow.Controls.Add(new Label { Text = "Radius (km):", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, 6, 4, 0) });
-        circleRow.Controls.Add(numRadiusKm);
         circleRow.Controls.Add(btnSetCircle);
+        circleRow.Controls.Add(new Label { Text = "Radius (km):", AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 6, 4, 0) });
+        circleRow.Controls.Add(numRadiusKm);
         circleLayout.Controls.Add(circleRow);
+
+        circleLayout.Controls.Add(lblCircleInfo);
 
         progressBarCoverage = new ProgressBar { Minimum = 0, Maximum = 1000, Dock = DockStyle.Fill };
         lblCoveragePercent = new Label { Text = "0.0%", AutoSize = false, Width = 70, TextAlign = ContentAlignment.MiddleRight };
@@ -198,41 +181,23 @@ partial class AppForm
     private void BuildPoiGroup()
     {
         groupBoxPoi = new GroupBox { Text = "Points of Interest", Dock = DockStyle.Fill };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(6) };
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(6) };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var nameRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top };
-        nameRow.Controls.Add(new Label { Text = "Name:", AutoSize = true, Padding = new Padding(0, 6, 4, 0) });
-        txtPoiName = new TextBox { Width = 200 };
-        nameRow.Controls.Add(txtPoiName);
-        layout.Controls.Add(nameRow, 0, 0);
-
-        btnAddCurrent = new Button { Text = "Add at Current Location", AutoSize = true, Enabled = false };
-        var addCurrentRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top };
-        addCurrentRow.Controls.Add(btnAddCurrent);
-        layout.Controls.Add(addCurrentRow, 0, 1);
-
-        var distBearingRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Top };
-        numDistanceKm = new NumericUpDown { Minimum = 0m, Maximum = 10000m, DecimalPlaces = 3, Increment = 0.1m, Width = 90 };
-        numBearingDeg = new NumericUpDown { Minimum = 0m, Maximum = 359.9m, DecimalPlaces = 1, Increment = 1m, Width = 90 };
-        btnAddByDistanceBearing = new Button { Text = "Add by Distance/Bearing", AutoSize = true, Enabled = false };
-        distBearingRow.Controls.Add(new Label { Text = "Dist (km):", AutoSize = true, Padding = new Padding(0, 6, 4, 0) });
-        distBearingRow.Controls.Add(numDistanceKm);
-        distBearingRow.Controls.Add(new Label { Text = "Bearing (°):", AutoSize = true, Padding = new Padding(8, 6, 4, 0) });
-        distBearingRow.Controls.Add(numBearingDeg);
-        distBearingRow.Controls.Add(btnAddByDistanceBearing);
-        layout.Controls.Add(distBearingRow, 0, 2);
+        btnAddPoi = new Button { Text = "New Point of Interest", AutoSize = true, Enabled = false };
+        var addRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top };
+        addRow.Controls.Add(btnAddPoi);
+        layout.Controls.Add(addRow, 0, 0);
 
         lvPois = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false };
         colName = new ColumnHeader { Text = "Name", Width = 140 };
         colPlanet = new ColumnHeader { Text = "Planet", Width = 100 };
         colLat = new ColumnHeader { Text = "Latitude", Width = 80 };
         colLon = new ColumnHeader { Text = "Longitude", Width = 80 };
-        lvPois.Columns.AddRange(new[] { colName, colPlanet, colLat, colLon });
+        colLocationNumber = new ColumnHeader { Text = "Location #", Width = 70 };
+        lvPois.Columns.AddRange(new[] { colName, colPlanet, colLat, colLon, colLocationNumber });
 
         poiContextMenu = new ContextMenuStrip();
         renamePoiMenuItem = new ToolStripMenuItem("Rename");
@@ -241,14 +206,14 @@ partial class AppForm
         poiContextMenu.Items.Add(removePoiMenuItem);
         lvPois.ContextMenuStrip = poiContextMenu;
 
-        layout.Controls.Add(lvPois, 0, 3);
+        layout.Controls.Add(lvPois, 0, 1);
 
         var ioRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Dock = DockStyle.Top };
         btnExportCsv = new Button { Text = "Export to Clipboard", AutoSize = true };
         btnImportCsv = new Button { Text = "Import from Clipboard", AutoSize = true };
         ioRow.Controls.Add(btnExportCsv);
         ioRow.Controls.Add(btnImportCsv);
-        layout.Controls.Add(ioRow, 0, 4);
+        layout.Controls.Add(ioRow, 0, 2);
 
         groupBoxPoi.Controls.Add(layout);
     }

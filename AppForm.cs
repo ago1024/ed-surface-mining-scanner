@@ -55,15 +55,10 @@ public partial class AppForm : Form
         setSaveDirMenuItem.Click += OnSetSaveDirectory;
         exitMenuItem.Click += (_, _) => Close();
 
-        cbCenterCurrent.CheckedChanged += (_, _) => UpdateManualInputsEnabled();
-        UpdateManualInputsEnabled();
-
-        numRadiusKm.ValueChanged += OnRadiusChanged;
         btnSetCircle.Click += OnSetCircle;
+        numRadiusKm.ValueChanged += OnRadiusChanged;
 
-        txtPoiName.TextChanged += (_, _) => UpdateAddButtonsEnabled();
-        btnAddCurrent.Click += OnAddPoiAtCurrentLocation;
-        btnAddByDistanceBearing.Click += OnAddPoiByDistanceBearing;
+        btnAddPoi.Click += OnAddPoi;
 
         renamePoiMenuItem.Click += OnRenamePoi;
         removePoiMenuItem.Click += OnRemovePoi;
@@ -154,58 +149,89 @@ public partial class AppForm : Form
 
     // ----- Circle management -----
 
-    private void UpdateManualInputsEnabled()
-    {
-        numManualLat.Enabled = !cbCenterCurrent.Checked;
-        numManualLon.Enabled = !cbCenterCurrent.Checked;
-    }
-
-    private void OnRadiusChanged(object? sender, EventArgs e)
-    {
-        if (_circle == null) return;
-        _circle.SetRadiusKm((double)numRadiusKm.Value);
-        RefreshMapAndCoverageUi();
-    }
-
     private void OnSetCircle(object? sender, EventArgs e)
     {
-        double centerLat, centerLon;
+        bool hasPosition = _status.HasPosition && !string.IsNullOrEmpty(_status.BodyName);
+        int defaultLocationNumber = (_circle?.LocationNumber ?? 0) + 1;
+
+        var result = MiningLocationDialog.Prompt(this, hasPosition,
+            hasPosition ? _status.Latitude : null,
+            hasPosition ? _status.Longitude : null,
+            defaultLocationNumber);
+        if (result == null) return;
+
         string? planetName = _status.BodyName;
 
-        if (cbCenterCurrent.Checked)
+        if (result.UseCurrentLocation || result.UseDistanceBearing)
         {
-            if (!_status.HasPosition || string.IsNullOrEmpty(planetName))
+            if (!hasPosition)
             {
                 MessageBox.Show(this, "Current position/planet is not known yet. Wait for game data or use manual lat/lon.",
-                    "Cannot set circle", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "Cannot set mining location", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (!_status.PlanetRadiusMeters.HasValue)
+            {
+                MessageBox.Show(this, "Planet radius is not known yet. Wait for game data.",
+                    "Cannot set mining location", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+        }
+
+        double centerLat, centerLon;
+        if (result.UseCurrentLocation)
+        {
             centerLat = _status.Latitude!.Value;
             centerLon = _status.Longitude!.Value;
         }
+        else if (result.UseDistanceBearing)
+        {
+            (centerLat, centerLon) = GeoMath.DestinationPoint(
+                _status.Latitude!.Value, _status.Longitude!.Value,
+                result.BearingDeg, result.DistanceKm,
+                _status.PlanetRadiusMeters!.Value);
+        }
         else
         {
-            centerLat = (double)numManualLat.Value;
-            centerLon = (double)numManualLon.Value;
+            centerLat = result.Latitude;
+            centerLon = result.Longitude;
         }
 
         if (string.IsNullOrEmpty(planetName))
         {
-            MessageBox.Show(this, "Current planet is not known yet, so the circle can't be associated with a body.",
-                "Cannot set circle", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "Current planet is not known yet, so the mining location can't be associated with a body.",
+                "Cannot set mining location", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         if (!_status.PlanetRadiusMeters.HasValue)
         {
             MessageBox.Show(this, "Planet radius is not known yet. Wait for game data.",
-                "Cannot set circle", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                "Cannot set mining location", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        _circle = new ScanCircle(planetName, centerLat, centerLon, (double)numRadiusKm.Value, _status.PlanetRadiusMeters.Value);
+        _circle = new ScanCircle(planetName, centerLat, centerLon, result.RadiusKm, _status.PlanetRadiusMeters.Value, result.LocationNumber);
         _lastSample = null;
+        numRadiusKm.Enabled = true;
+        numRadiusKm.Value = (decimal)_circle.RadiusKm;
+        RefreshCircleInfoLabel();
         RefreshMapAndCoverageUi();
+    }
+
+    private void OnRadiusChanged(object? sender, EventArgs e)
+    {
+        if (_circle == null) return;
+        _circle.SetRadiusKm((double)numRadiusKm.Value);
+        RefreshCircleInfoLabel();
+        RefreshMapAndCoverageUi();
+    }
+
+    private void RefreshCircleInfoLabel()
+    {
+        lblCircleInfo.Text = _circle == null
+            ? "No mining location set."
+            : $"Location #{_circle.LocationNumber} · {_circle.PlanetName} · radius {_circle.RadiusKm:F1} km";
     }
 
     private void RefreshMapAndCoverageUi()
@@ -232,37 +258,44 @@ public partial class AppForm : Form
 
     private void UpdateAddButtonsEnabled()
     {
-        bool hasName = !string.IsNullOrWhiteSpace(txtPoiName.Text);
         bool hasPosition = _status.HasPosition && !string.IsNullOrEmpty(_status.BodyName);
-        btnAddCurrent.Enabled = hasName && hasPosition;
-        btnAddByDistanceBearing.Enabled = hasName && hasPosition;
+        btnAddPoi.Enabled = hasPosition;
     }
 
-    private void OnAddPoiAtCurrentLocation(object? sender, EventArgs e)
+    private void OnAddPoi(object? sender, EventArgs e)
     {
+        bool hasPosition = _status.HasPosition && !string.IsNullOrEmpty(_status.BodyName);
+        if (!hasPosition)
+        {
+            MessageBox.Show(this, "Current position/planet is not known yet. Wait for game data.",
+                "Cannot add POI", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        var result = PoiDialog.Prompt(this, hasPosition, _circle?.LocationNumber);
+        if (result == null) return;
+
+        double lat, lon;
+        if (result.UseCurrentLocation)
+        {
+            lat = _status.Latitude!.Value;
+            lon = _status.Longitude!.Value;
+        }
+        else
+        {
+            (lat, lon) = GeoMath.DestinationPoint(
+                _status.Latitude!.Value, _status.Longitude!.Value,
+                result.BearingDeg, result.DistanceKm,
+                _status.PlanetRadiusMeters!.Value);
+        }
+
         var poi = new PoiEntry
         {
-            Name = txtPoiName.Text.Trim(),
-            PlanetName = _status.BodyName!,
-            Latitude = _status.Latitude!.Value,
-            Longitude = _status.Longitude!.Value
-        };
-        AddPoi(poi);
-    }
-
-    private void OnAddPoiByDistanceBearing(object? sender, EventArgs e)
-    {
-        var (lat, lon) = GeoMath.DestinationPoint(
-            _status.Latitude!.Value, _status.Longitude!.Value,
-            (double)numBearingDeg.Value, (double)numDistanceKm.Value,
-            _status.PlanetRadiusMeters!.Value);
-
-        var poi = new PoiEntry
-        {
-            Name = txtPoiName.Text.Trim(),
+            Name = result.Name,
             PlanetName = _status.BodyName!,
             Latitude = lat,
-            Longitude = lon
+            Longitude = lon,
+            MiningLocationNumber = result.MiningLocationNumber
         };
         AddPoi(poi);
     }
@@ -273,7 +306,6 @@ public partial class AppForm : Form
         PoiService.Save(_pois);
         RefreshPoiListView();
         RefreshMapAndCoverageUi();
-        txtPoiName.Clear();
     }
 
     private void RefreshPoiListView()
@@ -286,6 +318,7 @@ public partial class AppForm : Form
             item.SubItems.Add(poi.PlanetName);
             item.SubItems.Add(poi.Latitude.ToString("F6"));
             item.SubItems.Add(poi.Longitude.ToString("F6"));
+            item.SubItems.Add(poi.MiningLocationNumber?.ToString() ?? "-");
             item.Tag = poi;
             lvPois.Items.Add(item);
         }

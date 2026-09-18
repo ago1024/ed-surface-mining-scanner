@@ -50,7 +50,7 @@ public static class PoiService
         }
     }
 
-    /// <summary>Builds tab-separated "Name\tPlanet\tLat\tLon" text for clipboard export.</summary>
+    /// <summary>Builds tab-separated "Name\tPlanet\tLat\tLon\tLocation#" text for clipboard export.</summary>
     public static string ToClipboardCsv(IEnumerable<PoiEntry> pois)
     {
         var sb = new StringBuilder();
@@ -59,15 +59,17 @@ public static class PoiService
             sb.Append(poi.Name).Append('\t')
               .Append(poi.PlanetName).Append('\t')
               .Append(poi.Latitude.ToString(CultureInfo.InvariantCulture)).Append('\t')
-              .Append(poi.Longitude.ToString(CultureInfo.InvariantCulture))
+              .Append(poi.Longitude.ToString(CultureInfo.InvariantCulture)).Append('\t')
+              .Append(poi.MiningLocationNumber?.ToString(CultureInfo.InvariantCulture) ?? "")
               .Append('\n');
         }
         return sb.ToString();
     }
 
     /// <summary>
-    /// Parses clipboard text as "Name{tab-or-semicolon}Planet{...}Lat{...}Lon" lines,
-    /// skipping blank/invalid/header lines. Never throws on bad input.
+    /// Parses clipboard text as "Name{tab-or-semicolon}Planet{...}Lat{...}Lon{...}Location#" lines,
+    /// skipping blank/invalid/header lines. Never throws on bad input. The location number column
+    /// is optional, so rows from the older 4-column format import fine (with no location number).
     /// When <paramref name="currentPlanetFilter"/> is non-empty, rows for other planets
     /// are ignored (per the "only consider POIs for the current planet" requirement).
     /// </summary>
@@ -117,7 +119,11 @@ public static class PoiService
                 continue;
             }
 
-            targetList.Add(new PoiEntry { Name = name, PlanetName = planet, Latitude = lat, Longitude = lon });
+            int? locationNumber = parts.Length >= 5 && int.TryParse(parts[4].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var num)
+                ? num
+                : null;
+
+            targetList.Add(new PoiEntry { Name = name, PlanetName = planet, Latitude = lat, Longitude = lon, MiningLocationNumber = locationNumber });
             imported++;
         }
 
