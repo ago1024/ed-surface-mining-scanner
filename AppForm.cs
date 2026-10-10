@@ -18,6 +18,7 @@ public partial class AppForm : Form
     private ScanCircle? _circle;
     private (double Lat, double Lon)? _lastSample;
     private DateTime _lastErrorUtc = DateTime.MinValue;
+    private string? _lastPoiListPlanet;
 
     public AppForm()
     {
@@ -82,6 +83,12 @@ public partial class AppForm : Form
         MaybeRecordCoverageSample();
         UpdateAddButtonsEnabled();
         RefreshMapAndCoverageUi();
+
+        if (!string.Equals(_lastPoiListPlanet, _status.BodyName, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastPoiListPlanet = _status.BodyName;
+            RefreshPoiListView();
+        }
 
         if ((DateTime.UtcNow - _lastErrorUtc).TotalSeconds > 2)
             lblStatusMessage.Text = $"Watching {_saveDirectory} — last update {DateTime.Now:T}";
@@ -310,9 +317,13 @@ public partial class AppForm : Form
 
     private void RefreshPoiListView()
     {
+        var visiblePois = string.IsNullOrEmpty(_status.BodyName)
+            ? _pois
+            : _pois.Where(p => string.Equals(p.PlanetName, _status.BodyName, StringComparison.OrdinalIgnoreCase));
+
         lvPois.BeginUpdate();
         lvPois.Items.Clear();
-        foreach (var poi in _pois)
+        foreach (var poi in visiblePois)
         {
             var item = new ListViewItem(poi.Name);
             item.SubItems.Add(poi.PlanetName);

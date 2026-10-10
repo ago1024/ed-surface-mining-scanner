@@ -70,6 +70,7 @@ public sealed class JournalReader
             var root = doc.RootElement;
             if (!root.TryGetProperty("event", out var evt)) return;
             if (!BodyEvents.Contains(evt.GetString() ?? "")) return;
+            if (root.TryGetProperty("Docked", out var docked) ? docked.GetBoolean() : false) return;
             if (root.TryGetProperty("Body", out var body) && body.ValueKind == JsonValueKind.String)
             {
                 var name = body.GetString();
