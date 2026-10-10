@@ -159,12 +159,10 @@ public partial class AppForm : Form
     private void OnSetCircle(object? sender, EventArgs e)
     {
         bool hasPosition = _status.HasPosition && !string.IsNullOrEmpty(_status.BodyName);
-        int defaultLocationNumber = (_circle?.LocationNumber ?? 0) + 1;
 
         var result = MiningLocationDialog.Prompt(this, hasPosition,
             hasPosition ? _status.Latitude : null,
-            hasPosition ? _status.Longitude : null,
-            defaultLocationNumber);
+            hasPosition ? _status.Longitude : null);
         if (result == null) return;
 
         string? planetName = _status.BodyName;

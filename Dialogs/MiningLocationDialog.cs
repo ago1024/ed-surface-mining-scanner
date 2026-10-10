@@ -20,10 +20,10 @@ public sealed class MiningLocationDialog : Form
     private readonly NumericUpDown _numLon;
     private readonly NumericUpDown _numDistanceKm;
     private readonly NumericUpDown _numBearingDeg;
-    private readonly NumericUpDown _numLocationNumber;
+    private readonly TextBox _txtLocationNumber;
     private readonly NumericUpDown _numRadiusKm;
 
-    private MiningLocationDialog(bool hasCurrentPosition, double? currentLat, double? currentLon, int defaultLocationNumber)
+    private MiningLocationDialog(bool hasCurrentPosition, double? currentLat, double? currentLon)
     {
         Text = "New Mining Location";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -110,13 +110,10 @@ public sealed class MiningLocationDialog : Form
         };
 
         var lblNumber = new Label { Text = "Location number:", AutoSize = true, Location = new Point(12, 213) };
-        _numLocationNumber = new NumericUpDown
+        _txtLocationNumber = new TextBox
         {
-            Minimum = 1,
-            Maximum = 9999,
             Location = new Point(130, 210),
-            Width = 178,
-            Value = Math.Clamp(defaultLocationNumber, 1, 9999)
+            Width = 178
         };
 
         var lblRadius = new Label { Text = "Radius (km):", AutoSize = true, Location = new Point(12, 241) };
@@ -158,7 +155,7 @@ public sealed class MiningLocationDialog : Form
         Controls.Add(lblLon);
         Controls.Add(_numLon);
         Controls.Add(lblNumber);
-        Controls.Add(_numLocationNumber);
+        Controls.Add(_txtLocationNumber);
         Controls.Add(lblRadius);
         Controls.Add(_numRadiusKm);
         Controls.Add(okButton);
@@ -166,12 +163,24 @@ public sealed class MiningLocationDialog : Form
 
         AcceptButton = okButton;
         CancelButton = cancelButton;
+
+        FormClosing += OnFormClosing;
+    }
+
+    private void OnFormClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (DialogResult != DialogResult.OK) return;
+        if (int.TryParse(_txtLocationNumber.Text.Trim(), out var number) && number is >= 1 and <= 9999) return;
+
+        MessageBox.Show(this, "Please enter a location number (1-9999).", "Location number required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        e.Cancel = true;
+        DialogResult = DialogResult.None;
     }
 
     /// <summary>Shows the dialog modally; returns null if the user cancelled.</summary>
-    public static MiningLocationResult? Prompt(IWin32Window owner, bool hasCurrentPosition, double? currentLat, double? currentLon, int defaultLocationNumber)
+    public static MiningLocationResult? Prompt(IWin32Window owner, bool hasCurrentPosition, double? currentLat, double? currentLon)
     {
-        using var form = new MiningLocationDialog(hasCurrentPosition, currentLat, currentLon, defaultLocationNumber);
+        using var form = new MiningLocationDialog(hasCurrentPosition, currentLat, currentLon);
         if (form.ShowDialog(owner) != DialogResult.OK) return null;
 
         return new MiningLocationResult(
@@ -181,7 +190,7 @@ public sealed class MiningLocationDialog : Form
             (double)form._numLon.Value,
             (double)form._numDistanceKm.Value,
             (double)form._numBearingDeg.Value,
-            (int)form._numLocationNumber.Value,
+            int.Parse(form._txtLocationNumber.Text.Trim()),
             (double)form._numRadiusKm.Value);
     }
 }
