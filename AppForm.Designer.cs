@@ -19,6 +19,7 @@ partial class AppForm
     private Label lblPlanetValue;
     private Label lblLatValue;
     private Label lblLonValue;
+    private Label lblHeadingValue;
     private Label lblVehicleValue;
     private Label lblPlanetRadiusValue;
 
@@ -118,14 +119,16 @@ partial class AppForm
         lblPlanetValue = new Label { Text = "-", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         lblLatValue = new Label { Text = "-", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         lblLonValue = new Label { Text = "-", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        lblHeadingValue = new Label { Text = "-", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         lblVehicleValue = new Label { Text = "-", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
         lblPlanetRadiusValue = new Label { Text = "-", AutoSize = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
 
         AddLabelRow(statusGrid, 0, "Planet:", lblPlanetValue);
         AddLabelRow(statusGrid, 1, "Latitude:", lblLatValue);
         AddLabelRow(statusGrid, 2, "Longitude:", lblLonValue);
-        AddLabelRow(statusGrid, 3, "Vehicle:", lblVehicleValue);
-        AddLabelRow(statusGrid, 4, "Planet radius:", lblPlanetRadiusValue);
+        AddLabelRow(statusGrid, 3, "Heading:", lblHeadingValue);
+        AddLabelRow(statusGrid, 4, "Vehicle:", lblVehicleValue);
+        AddLabelRow(statusGrid, 5, "Planet radius:", lblPlanetRadiusValue);
 
         groupBoxStatus.Controls.Add(statusGrid);
 

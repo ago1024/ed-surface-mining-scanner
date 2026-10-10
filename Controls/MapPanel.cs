@@ -112,13 +112,29 @@ public sealed class MapPanel : Panel
                 g.DrawEllipse(Pens.White, posPx.X - 5, posPx.Y - 5, 10, 10);
             }
 
+            if (_status.Heading.HasValue)
+            {
+                double headingRad = GeoMath.ToRad(_status.Heading.Value);
+                const float arrowLen = 20f;
+                var tip = new PointF(
+                    posPx.X + (float)Math.Sin(headingRad) * arrowLen,
+                    posPx.Y - (float)Math.Cos(headingRad) * arrowLen);
+
+                using var headingPen = new Pen(Color.FromArgb(255, 255, 220, 60), 2f)
+                {
+                    CustomEndCap = new AdjustableArrowCap(4f, 6f)
+                };
+                g.DrawLine(headingPen, posPx, tip);
+            }
+
             double distanceKm = GeoMath.HaversineDistanceKm(
                 circle.CenterLatitude, circle.CenterLongitude,
                 _status.Latitude!.Value, _status.Longitude!.Value, refRadius);
 
             using var infoFont = new Font(Font.FontFamily, 9f);
             using var infoBrush = new SolidBrush(Color.Gainsboro);
-            string info = $"Lat {_status.Latitude:F5}  Lon {_status.Longitude:F5}   |   Distance to center: {distanceKm:F3} km";
+            string headingText = _status.Heading.HasValue ? $"  Heading {_status.Heading:F0}°" : "";
+            string info = $"Lat {_status.Latitude:F5}  Lon {_status.Longitude:F5}{headingText}   |   Distance to center: {distanceKm:F3} km";
             g.DrawString(info, infoFont, infoBrush, 8, 8);
         }
 

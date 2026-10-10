@@ -107,6 +107,7 @@ public partial class AppForm : Form
         lblPlanetValue.Text = _status.BodyName ?? "(unknown)";
         lblLatValue.Text = _status.Latitude.HasValue ? _status.Latitude.Value.ToString("F6") : "-";
         lblLonValue.Text = _status.Longitude.HasValue ? _status.Longitude.Value.ToString("F6") : "-";
+        lblHeadingValue.Text = _status.Heading.HasValue ? _status.Heading.Value.ToString("F0") : "-";
         lblVehicleValue.Text = _status.Vehicle switch
         {
             VehicleState.Ship => "Ship",
@@ -162,7 +163,8 @@ public partial class AppForm : Form
 
         var result = MiningLocationDialog.Prompt(this, hasPosition,
             hasPosition ? _status.Latitude : null,
-            hasPosition ? _status.Longitude : null);
+            hasPosition ? _status.Longitude : null,
+            hasPosition ? _status.Heading : null);
         if (result == null) return;
 
         string? planetName = _status.BodyName;
@@ -277,7 +279,7 @@ public partial class AppForm : Form
             return;
         }
 
-        var result = PoiDialog.Prompt(this, hasPosition, _circle?.LocationNumber);
+        var result = PoiDialog.Prompt(this, hasPosition, _circle?.LocationNumber, hasPosition ? _status.Heading : null);
         if (result == null) return;
 
         double lat, lon;

@@ -88,6 +88,7 @@ public sealed class StatusJournalService : IDisposable
             {
                 if (parsed.Latitude.HasValue) _last.Latitude = parsed.Latitude;
                 if (parsed.Longitude.HasValue) _last.Longitude = parsed.Longitude;
+                if (parsed.Heading.HasValue) _last.Heading = parsed.Heading;
                 if (parsed.PlanetRadiusMeters.HasValue) _last.PlanetRadiusMeters = parsed.PlanetRadiusMeters;
                 if (parsed.Vehicle != VehicleState.Unknown) _last.Vehicle = parsed.Vehicle;
                 if (!string.IsNullOrEmpty(parsed.BodyName)) _last.BodyName = parsed.BodyName;
@@ -134,6 +135,7 @@ public sealed class StatusJournalService : IDisposable
                 {
                     if (root.TryGetProperty("Latitude", out var lat)) parsed.Latitude = lat.GetDouble();
                     if (root.TryGetProperty("Longitude", out var lon)) parsed.Longitude = lon.GetDouble();
+                    if (root.TryGetProperty("Heading", out var hd)) parsed.Heading = hd.GetDouble();
                     if (root.TryGetProperty("PlanetRadius", out var pr)) parsed.PlanetRadiusMeters = pr.GetDouble();
                 }
 

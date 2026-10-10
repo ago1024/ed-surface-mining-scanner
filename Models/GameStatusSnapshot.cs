@@ -9,6 +9,7 @@ public sealed class GameStatusSnapshot
     public string? BodyName { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    public double? Heading { get; set; }
     public double? PlanetRadiusMeters { get; set; }
     public VehicleState Vehicle { get; set; } = VehicleState.Unknown;
     public DateTime? LastUpdateUtc { get; set; }

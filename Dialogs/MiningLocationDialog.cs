@@ -23,7 +23,7 @@ public sealed class MiningLocationDialog : Form
     private readonly TextBox _txtLocationNumber;
     private readonly NumericUpDown _numRadiusKm;
 
-    private MiningLocationDialog(bool hasCurrentPosition, double? currentLat, double? currentLon)
+    private MiningLocationDialog(bool hasCurrentPosition, double? currentLat, double? currentLon, double? currentHeading)
     {
         Text = "New Mining Location";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -72,6 +72,7 @@ public sealed class MiningLocationDialog : Form
             Increment = 1m,
             Location = new Point(130, 90),
             Width = 178,
+            Value = (decimal)Math.Clamp(currentHeading ?? 0, 0, 359.9),
             Enabled = false
         };
 
@@ -178,9 +179,9 @@ public sealed class MiningLocationDialog : Form
     }
 
     /// <summary>Shows the dialog modally; returns null if the user cancelled.</summary>
-    public static MiningLocationResult? Prompt(IWin32Window owner, bool hasCurrentPosition, double? currentLat, double? currentLon)
+    public static MiningLocationResult? Prompt(IWin32Window owner, bool hasCurrentPosition, double? currentLat, double? currentLon, double? currentHeading)
     {
-        using var form = new MiningLocationDialog(hasCurrentPosition, currentLat, currentLon);
+        using var form = new MiningLocationDialog(hasCurrentPosition, currentLat, currentLon, currentHeading);
         if (form.ShowDialog(owner) != DialogResult.OK) return null;
 
         return new MiningLocationResult(

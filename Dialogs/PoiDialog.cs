@@ -11,7 +11,7 @@ public sealed class PoiDialog : Form
     private readonly NumericUpDown _numBearingDeg;
     private readonly NumericUpDown _numLocationNumber;
 
-    private PoiDialog(bool hasCurrentPosition, int? defaultLocationNumber)
+    private PoiDialog(bool hasCurrentPosition, int? defaultLocationNumber, double? currentHeading)
     {
         Text = "New Point of Interest";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -54,6 +54,7 @@ public sealed class PoiDialog : Form
             Increment = 1m,
             Location = new Point(130, 104),
             Width = 188,
+            Value = (decimal)Math.Clamp(currentHeading ?? 0, 0, 359.9),
             Enabled = !hasCurrentPosition
         };
 
@@ -105,9 +106,9 @@ public sealed class PoiDialog : Form
     }
 
     /// <summary>Shows the dialog modally; returns null if the user cancelled.</summary>
-    public static PoiDialogResult? Prompt(IWin32Window owner, bool hasCurrentPosition, int? defaultLocationNumber)
+    public static PoiDialogResult? Prompt(IWin32Window owner, bool hasCurrentPosition, int? defaultLocationNumber, double? currentHeading)
     {
-        using var form = new PoiDialog(hasCurrentPosition, defaultLocationNumber);
+        using var form = new PoiDialog(hasCurrentPosition, defaultLocationNumber, currentHeading);
         if (form.ShowDialog(owner) != DialogResult.OK) return null;
 
         return new PoiDialogResult(
