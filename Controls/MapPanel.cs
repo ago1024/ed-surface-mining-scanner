@@ -73,6 +73,19 @@ public sealed class MapPanel : Panel
             g.DrawEllipse(pen, tl.X, tl.Y, sizePx, sizePx);
         }
 
+        // Once coverage is nearly done, call out exactly which small patches remain — a handful of
+        // leftover cells are easy to miss in an otherwise all-green circle at this pixel scale.
+        if (circle.ShouldHighlightGaps)
+        {
+            using var gapBrush = new SolidBrush(Color.FromArgb(235, 255, 60, 60));
+            const float gapMarkerRadiusPx = 3f;
+            foreach (var (x, y) in circle.GetUncoveredCellCenters())
+            {
+                var p = WorldToPixel(x, y);
+                g.FillEllipse(gapBrush, p.X - gapMarkerRadiusPx, p.Y - gapMarkerRadiusPx, gapMarkerRadiusPx * 2, gapMarkerRadiusPx * 2);
+            }
+        }
+
         // Center crosshair.
         var centerPx = WorldToPixel(0, 0);
         using (var pen = new Pen(Color.FromArgb(180, 255, 200, 60), 1.5f))
@@ -142,7 +155,8 @@ public sealed class MapPanel : Panel
         using (var legendFont = new Font(Font.FontFamily, 9f, FontStyle.Bold))
         using (var legendBrush = new SolidBrush(Color.WhiteSmoke))
         {
-            string legend = $"Circle radius: {circle.RadiusKm:0.###} km   Coverage: {circle.CoveragePercent:F1}%   Planet: {circle.PlanetName}";
+            string gapNote = circle.ShouldHighlightGaps ? "   (remaining gaps highlighted)" : "";
+            string legend = $"Circle radius: {circle.RadiusKm:0.###} km   Coverage: {circle.CoveragePercent:F1}%   Planet: {circle.PlanetName}{gapNote}";
             var size = g.MeasureString(legend, legendFont);
             g.DrawString(legend, legendFont, legendBrush, (Width - size.Width) / 2f, Height - size.Height - 6);
         }

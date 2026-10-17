@@ -14,6 +14,7 @@ namespace ed_surface_mining_scanner.Models;
 public sealed class ScanCircle
 {
     public const double ScanRadiusKm = 2.0;
+    public const double GapHighlightThresholdPercent = 95.0;
     private const int GridSize = 220;
 
     private readonly List<(double Lat, double Lon)> _samples = new();
@@ -52,7 +53,32 @@ public sealed class ScanCircle
 
     public double CoveragePercent => IsComplete ? 100.0 : (_inCircleCount == 0 ? 0.0 : 100.0 * _coveredCount / _inCircleCount);
 
+    /// <summary>True once coverage is close to done (but not yet 100%) so the UI can start
+    /// calling out exactly which small patches remain, rather than leaving them hidden in a
+    /// mostly-green circle.</summary>
+    public bool ShouldHighlightGaps => !IsComplete && CoveragePercent >= GapHighlightThresholdPercent;
+
     private double CellSizeMeters => (2 * RadiusKm * 1000.0) / GridSize;
+
+    /// <summary>Local (meters, +x=east, +y=north, relative to the circle's center) positions of
+    /// every currently-uncovered in-circle cell. Only meaningful to call when nearly done scanning.</summary>
+    public IReadOnlyList<(double X, double Y)> GetUncoveredCellCenters()
+    {
+        var result = new List<(double X, double Y)>();
+        double radiusM = RadiusKm * 1000.0;
+        double cell = CellSizeMeters;
+        for (int i = 0; i < GridSize; i++)
+        {
+            double x = -radiusM + (i + 0.5) * cell;
+            for (int j = 0; j < GridSize; j++)
+            {
+                if (!_inCircle[i, j] || _covered[i, j]) continue;
+                double y = -radiusM + (j + 0.5) * cell;
+                result.Add((x, y));
+            }
+        }
+        return result;
+    }
 
     public void SetRadiusKm(double newRadiusKm)
     {
