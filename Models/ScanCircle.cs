@@ -21,7 +21,7 @@ public sealed class ScanCircle
     private readonly bool[,] _covered = new bool[GridSize, GridSize];
     private int _inCircleCount;
     private int _coveredCount;
-    private double _planetRadiusMeters;
+    private readonly double _planetRadiusMeters;
     private bool _bitmapDirty = true;
     private Bitmap? _cachedBitmap;
 
@@ -30,38 +30,58 @@ public sealed class ScanCircle
     public double CenterLongitude { get; }
     public double RadiusKm { get; private set; }
     public int LocationNumber { get; }
+    public double PlanetRadiusMeters => _planetRadiusMeters;
+
+    /// <summary>True once every cell in the circle has been covered. Once set, samples are
+    /// discarded (no longer needed) and the radius can no longer be changed for this location.</summary>
+    public bool IsComplete { get; private set; }
 
     public IReadOnlyList<(double Lat, double Lon)> Samples => _samples;
 
-    public ScanCircle(string planetName, double centerLat, double centerLon, double radiusKm, double planetRadiusMeters, int locationNumber)
+    public ScanCircle(string planetName, double centerLat, double centerLon, double radiusKm, double planetRadiusMeters, int locationNumber, bool isComplete = false)
     {
         PlanetName = planetName;
         CenterLatitude = centerLat;
         CenterLongitude = centerLon;
         RadiusKm = radiusKm;
         LocationNumber = locationNumber;
+        IsComplete = isComplete;
         _planetRadiusMeters = planetRadiusMeters;
         RebuildInCircleMask();
     }
 
-    public double CoveragePercent => _inCircleCount == 0 ? 0.0 : 100.0 * _coveredCount / _inCircleCount;
+    public double CoveragePercent => IsComplete ? 100.0 : (_inCircleCount == 0 ? 0.0 : 100.0 * _coveredCount / _inCircleCount);
 
     private double CellSizeMeters => (2 * RadiusKm * 1000.0) / GridSize;
 
     public void SetRadiusKm(double newRadiusKm)
     {
+        if (IsComplete) return;
         if (newRadiusKm <= 0 || Math.Abs(newRadiusKm - RadiusKm) < 1e-9) return;
         RadiusKm = newRadiusKm;
         RebuildInCircleMask();
         RecomputeCoverageFromSamples();
     }
 
-    /// <summary>Records a new sample position (only meaningful while in SRV/Rhino).</summary>
-    public void AddSample(double lat, double lon, double planetRadiusMeters)
+    /// <summary>
+    /// Records a new sample position (only meaningful while in SRV/Rhino). The planet radius is
+    /// pinned at construction rather than taken per-sample, so live tracking and a from-disk replay
+    /// of the same samples always compute identical coverage (a live reading can jitter by a meter
+    /// or two between ticks, which would otherwise nudge a handful of borderline cells differently).
+    /// </summary>
+    public void AddSample(double lat, double lon)
     {
-        _planetRadiusMeters = planetRadiusMeters;
+        if (IsComplete) return;
         _samples.Add((lat, lon));
         MarkCovered(lat, lon);
+        CheckCompletion();
+    }
+
+    private void CheckCompletion()
+    {
+        if (IsComplete || _inCircleCount == 0 || _coveredCount < _inCircleCount) return;
+        IsComplete = true;
+        _samples.Clear();
     }
 
     private void RebuildInCircleMask()
@@ -148,7 +168,7 @@ public sealed class ScanCircle
                 // Flip vertically: increasing j = increasing latitude (north), but
                 // bitmap row 0 is the top of the image, so north must map to row 0.
                 int row = GridSize - 1 - j;
-                int value = !_inCircle[i, j] ? transparent : (_covered[i, j] ? coveredArgb : uncoveredArgb);
+                int value = !_inCircle[i, j] ? transparent : ((IsComplete || _covered[i, j]) ? coveredArgb : uncoveredArgb);
                 pixels[row * GridSize + i] = value;
             }
         }

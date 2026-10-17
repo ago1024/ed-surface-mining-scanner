@@ -11,13 +11,17 @@ public partial class AppForm : Form
     private const double TestCircleLon = -173.698532;
     private const double TestCircleRadiusKm = 6.5;
 
+    private const double AutoSwitchRadiusKm = 20.0;
+
     private StatusJournalService _statusService = null!;
     private string _saveDirectory = "";
     private GameStatusSnapshot _status = new();
     private readonly List<PoiEntry> _pois;
-    private ScanCircle? _circle;
+    private readonly List<ScanCircle> _locations;
+    private ScanCircle? _activeLocation;
     private (double Lat, double Lon)? _lastSample;
     private DateTime _lastErrorUtc = DateTime.MinValue;
+    private DateTime _lastLocationsSaveUtc = DateTime.MinValue;
     private string? _lastPoiListPlanet;
 
     public AppForm()
@@ -26,6 +30,8 @@ public partial class AppForm : Form
 
         _pois = PoiService.Load();
         RefreshPoiListView();
+
+        _locations = MiningLocationService.Load();
 
         WireEvents();
         StartStatusService();
@@ -68,7 +74,11 @@ public partial class AppForm : Form
         btnExportCsv.Click += OnExportPois;
         btnImportCsv.Click += OnImportPois;
 
-        FormClosed += (_, _) => _statusService.Dispose();
+        FormClosed += (_, _) =>
+        {
+            SaveLocations();
+            _statusService.Dispose();
+        };
     }
 
     // ----- Status handling -----
@@ -80,6 +90,7 @@ public partial class AppForm : Form
 
         _status = snapshot;
         UpdateStatusLabels();
+        TryAutoSwitchActiveLocation();
         MaybeRecordCoverageSample();
         UpdateAddButtonsEnabled();
         RefreshMapAndCoverageUi();
@@ -117,19 +128,67 @@ public partial class AppForm : Form
         lblPlanetRadiusValue.Text = _status.PlanetRadiusMeters.HasValue ? $"{_status.PlanetRadiusMeters/1000.0:F1} km" : "-";
     }
 
+    /// <summary>
+    /// Picks the nearest saved location (same planet, within <see cref="AutoSwitchRadiusKm"/>) as the
+    /// active one. Each location keeps its own independent scan progress, so flying near a different
+    /// saved location never resets or overwrites the one you just switched away from.
+    /// </summary>
+    private void TryAutoSwitchActiveLocation()
+    {
+        if (!_status.HasPosition || string.IsNullOrEmpty(_status.BodyName)) return;
+
+        ScanCircle? nearest = null;
+        double nearestDistanceKm = double.MaxValue;
+
+        foreach (var location in _locations)
+        {
+            if (!string.Equals(location.PlanetName, _status.BodyName, StringComparison.OrdinalIgnoreCase)) continue;
+
+            double distanceKm = GeoMath.HaversineDistanceKm(
+                location.CenterLatitude, location.CenterLongitude,
+                _status.Latitude!.Value, _status.Longitude!.Value,
+                _status.PlanetRadiusMeters!.Value);
+
+            if (distanceKm <= AutoSwitchRadiusKm && distanceKm < nearestDistanceKm)
+            {
+                nearest = location;
+                nearestDistanceKm = distanceKm;
+            }
+        }
+
+        if (nearest == null || ReferenceEquals(nearest, _activeLocation)) return;
+
+        _activeLocation = nearest;
+        _lastSample = null;
+        SyncRadiusControl();
+        RefreshCircleInfoLabel();
+    }
+
     private void MaybeRecordCoverageSample()
     {
-        if (_circle == null) return;
+        if (_activeLocation == null) return;
+        if (_activeLocation.IsComplete) return;
         if (_status.Vehicle != VehicleState.SRV) return;
         if (!_status.HasPosition) return;
-        if (!string.Equals(_status.BodyName, _circle.PlanetName, StringComparison.OrdinalIgnoreCase)) return;
+        if (!string.Equals(_status.BodyName, _activeLocation.PlanetName, StringComparison.OrdinalIgnoreCase)) return;
 
         double lat = _status.Latitude!.Value;
         double lon = _status.Longitude!.Value;
         if (_lastSample.HasValue && _lastSample.Value.Lat == lat && _lastSample.Value.Lon == lon) return;
 
-        _circle.AddSample(lat, lon, _status.PlanetRadiusMeters!.Value);
+        // Ignore samples far outside the active location's own circle, so driving away to another
+        // saved location (or nowhere in particular) never pollutes this location's progress data.
+        double distanceFromCenterKm = GeoMath.HaversineDistanceKm(
+            _activeLocation.CenterLatitude, _activeLocation.CenterLongitude, lat, lon, _status.PlanetRadiusMeters!.Value);
+        if (distanceFromCenterKm > _activeLocation.RadiusKm + ScanCircle.ScanRadiusKm)
+        {
+            _lastSample = (lat, lon);
+            return;
+        }
+
+        _activeLocation.AddSample(lat, lon);
         _lastSample = (lat, lon);
+        SaveLocationsThrottled();
     }
 
     // ----- Save directory -----
@@ -218,35 +277,66 @@ public partial class AppForm : Form
             return;
         }
 
-        _circle = new ScanCircle(planetName, centerLat, centerLon, result.RadiusKm, _status.PlanetRadiusMeters.Value, result.LocationNumber);
+        _locations.RemoveAll(l => l.LocationNumber == result.LocationNumber);
+        _activeLocation = new ScanCircle(planetName, centerLat, centerLon, result.RadiusKm, _status.PlanetRadiusMeters.Value, result.LocationNumber);
+        _locations.Add(_activeLocation);
         _lastSample = null;
-        numRadiusKm.Enabled = true;
-        numRadiusKm.Value = (decimal)_circle.RadiusKm;
+        SyncRadiusControl();
         RefreshCircleInfoLabel();
+        SaveLocations();
         RefreshMapAndCoverageUi();
     }
 
     private void OnRadiusChanged(object? sender, EventArgs e)
     {
-        if (_circle == null) return;
-        _circle.SetRadiusKm((double)numRadiusKm.Value);
+        if (_activeLocation == null) return;
+        _activeLocation.SetRadiusKm((double)numRadiusKm.Value);
         RefreshCircleInfoLabel();
+        SaveLocations();
         RefreshMapAndCoverageUi();
+    }
+
+    private void SyncRadiusControl()
+    {
+        if (_activeLocation == null)
+        {
+            numRadiusKm.Enabled = false;
+            return;
+        }
+        numRadiusKm.Value = (decimal)_activeLocation.RadiusKm;
+        numRadiusKm.Enabled = !_activeLocation.IsComplete;
     }
 
     private void RefreshCircleInfoLabel()
     {
-        lblCircleInfo.Text = _circle == null
-            ? "No mining location set."
-            : $"Location #{_circle.LocationNumber} · {_circle.PlanetName} · radius {_circle.RadiusKm:F1} km";
+        if (_activeLocation == null)
+        {
+            lblCircleInfo.Text = "No mining location set.";
+            return;
+        }
+
+        string completeSuffix = _activeLocation.IsComplete ? " · fully scanned" : "";
+        lblCircleInfo.Text = $"Location #{_activeLocation.LocationNumber} · {_activeLocation.PlanetName} · radius {_activeLocation.RadiusKm:F1} km{completeSuffix}";
+    }
+
+    private void SaveLocations()
+    {
+        MiningLocationService.Save(_locations);
+        _lastLocationsSaveUtc = DateTime.UtcNow;
+    }
+
+    private void SaveLocationsThrottled()
+    {
+        if ((DateTime.UtcNow - _lastLocationsSaveUtc).TotalSeconds > 10)
+            SaveLocations();
     }
 
     private void RefreshMapAndCoverageUi()
     {
-        if (_circle != null)
+        if (_activeLocation != null)
         {
-            progressBarCoverage.Value = Math.Clamp((int)Math.Round(_circle.CoveragePercent * 10), 0, progressBarCoverage.Maximum);
-            lblCoveragePercent.Text = $"{_circle.CoveragePercent:F1}%";
+            progressBarCoverage.Value = Math.Clamp((int)Math.Round(_activeLocation.CoveragePercent * 10), 0, progressBarCoverage.Maximum);
+            lblCoveragePercent.Text = $"{_activeLocation.CoveragePercent:F1}%";
         }
         else
         {
@@ -254,11 +344,11 @@ public partial class AppForm : Form
             lblCoveragePercent.Text = "0.0%";
         }
 
-        var poisOnPlanet = _circle == null
+        var poisOnPlanet = _activeLocation == null
             ? Array.Empty<PoiEntry>()
-            : _pois.Where(p => string.Equals(p.PlanetName, _circle.PlanetName, StringComparison.OrdinalIgnoreCase)).ToArray();
+            : _pois.Where(p => string.Equals(p.PlanetName, _activeLocation.PlanetName, StringComparison.OrdinalIgnoreCase)).ToArray();
 
-        mapPanel.SetData(_circle, _status, poisOnPlanet);
+        mapPanel.SetData(_activeLocation, _status, poisOnPlanet);
     }
 
     // ----- POIs -----
@@ -279,7 +369,7 @@ public partial class AppForm : Form
             return;
         }
 
-        var result = PoiDialog.Prompt(this, hasPosition, _circle?.LocationNumber, hasPosition ? _status.Heading : null);
+        var result = PoiDialog.Prompt(this, hasPosition, _activeLocation?.LocationNumber, hasPosition ? _status.Heading : null);
         if (result == null) return;
 
         double lat, lon;
