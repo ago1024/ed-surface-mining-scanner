@@ -73,6 +73,28 @@ public sealed class MapPanel : Panel
             g.DrawEllipse(pen, tl.X, tl.Y, sizePx, sizePx);
         }
 
+        // Distance rings every 0.5 km, to make it easy to gauge distance from center at a glance.
+        using (var ringPen = new Pen(Color.FromArgb(70, 200, 200, 200), 1f) { DashStyle = DashStyle.Dot })
+        using (var ringFont = new Font(Font.FontFamily, 7f))
+        using (var ringBrush = new SolidBrush(Color.FromArgb(170, 200, 200, 200)))
+        {
+            const double ringStepKm = 0.5;
+            int ringCount = (int)(circle.RadiusKm / ringStepKm);
+            for (int k = 1; k < ringCount; k++)
+            {
+                double ringKm = k * ringStepKm;
+                double ringM = ringKm * 1000.0;
+                var ringTopLeft = WorldToPixel(-ringM, ringM);
+                float ringDiameterPx = (float)(2 * ringM * pxPerMeter);
+                g.DrawEllipse(ringPen, ringTopLeft.X, ringTopLeft.Y, ringDiameterPx, ringDiameterPx);
+
+                string ringLabel = $"{ringKm:0.#} km";
+                var labelPos = WorldToPixel(0, ringM);
+                var labelSize = g.MeasureString(ringLabel, ringFont);
+                g.DrawString(ringLabel, ringFont, ringBrush, labelPos.X - labelSize.Width / 2f, labelPos.Y - labelSize.Height - 1);
+            }
+        }
+
         // Once coverage is nearly done, call out exactly which small patches remain — a handful of
         // leftover cells are easy to miss in an otherwise all-green circle at this pixel scale.
         if (circle.ShouldHighlightGaps)
@@ -118,6 +140,15 @@ public sealed class MapPanel : Panel
             double refRadius = planetRadiusM!.Value;
             var (x, y) = GeoMath.ToLocalMeters(circle.CenterLatitude, circle.CenterLongitude, _status!.Latitude!.Value, _status.Longitude!.Value, refRadius);
             var posPx = WorldToPixel(x, y);
+
+            // 2 km scan radius around the current position — the area a sample taken right here
+            // would mark covered (matches ScanCircle.ScanRadiusKm).
+            using (var scanRingPen = new Pen(Color.FromArgb(150, 90, 220, 255), 1f) { DashStyle = DashStyle.Dot })
+            {
+                double scanRadiusM = ScanCircle.ScanRadiusKm * 1000.0;
+                float scanDiameterPx = (float)(2 * scanRadiusM * pxPerMeter);
+                g.DrawEllipse(scanRingPen, posPx.X - scanDiameterPx / 2f, posPx.Y - scanDiameterPx / 2f, scanDiameterPx, scanDiameterPx);
+            }
 
             using (var brush = new SolidBrush(Color.FromArgb(255, 90, 220, 255)))
             {
