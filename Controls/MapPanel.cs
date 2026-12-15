@@ -116,8 +116,11 @@ public sealed class MapPanel : Panel
             g.DrawLine(pen, centerPx.X, centerPx.Y - 6, centerPx.X, centerPx.Y + 6);
         }
 
-        double? planetRadiusM = _status?.PlanetRadiusMeters;
-        bool onSamePlanet = _status?.HasPosition == true;
+        // Project everything with the active location's own planet radius: the current body may be
+        // a different planet, whose radius would distort (or be meaningless for) this location.
+        double planetRadiusM = circle.PlanetRadiusMeters;
+        bool onSamePlanet = _status?.HasPosition == true
+            && string.Equals(_status.BodyName, circle.PlanetName, StringComparison.OrdinalIgnoreCase);
 
         // POIs (only ones already filtered to the current planet by the caller).
         using (var poiBrush = new SolidBrush(Color.FromArgb(230, 90, 170, 255)))
@@ -125,8 +128,7 @@ public sealed class MapPanel : Panel
         {
             foreach (var poi in _pois)
             {
-                double refRadius = planetRadiusM ?? EarthLikeFallbackRadiusMeters;
-                var (x, y) = GeoMath.ToLocalMeters(circle.CenterLatitude, circle.CenterLongitude, poi.Latitude, poi.Longitude, refRadius);
+                var (x, y) = GeoMath.ToLocalMeters(circle.CenterLatitude, circle.CenterLongitude, poi.Latitude, poi.Longitude, planetRadiusM);
                 var p = WorldToPixel(x, y);
                 if (!IsRoughlyOnMap(p, origin, side)) continue;
                 g.FillEllipse(poiBrush, p.X - 3, p.Y - 3, 6, 6);
@@ -137,8 +139,7 @@ public sealed class MapPanel : Panel
         // Current position.
         if (onSamePlanet)
         {
-            double refRadius = planetRadiusM!.Value;
-            var (x, y) = GeoMath.ToLocalMeters(circle.CenterLatitude, circle.CenterLongitude, _status!.Latitude!.Value, _status.Longitude!.Value, refRadius);
+            var (x, y) = GeoMath.ToLocalMeters(circle.CenterLatitude, circle.CenterLongitude, _status!.Latitude!.Value, _status.Longitude!.Value, planetRadiusM);
             var posPx = WorldToPixel(x, y);
 
             // 2 km scan radius around the current position — the area a sample taken right here
@@ -173,7 +174,7 @@ public sealed class MapPanel : Panel
 
             double distanceKm = GeoMath.HaversineDistanceKm(
                 circle.CenterLatitude, circle.CenterLongitude,
-                _status.Latitude!.Value, _status.Longitude!.Value, refRadius);
+                _status.Latitude!.Value, _status.Longitude!.Value, planetRadiusM);
 
             using var infoFont = new Font(Font.FontFamily, 9f);
             using var infoBrush = new SolidBrush(Color.Gainsboro);
@@ -192,8 +193,6 @@ public sealed class MapPanel : Panel
             g.DrawString(legend, legendFont, legendBrush, (Width - size.Width) / 2f, Height - size.Height - 6);
         }
     }
-
-    private const double EarthLikeFallbackRadiusMeters = 6_371_000;
 
     private static bool IsRoughlyOnMap(PointF p, PointF origin, int side)
     {
