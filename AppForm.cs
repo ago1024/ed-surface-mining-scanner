@@ -277,7 +277,8 @@ public partial class AppForm : Form
             return;
         }
 
-        _locations.RemoveAll(l => l.LocationNumber == result.LocationNumber);
+        _locations.RemoveAll(l => l.LocationNumber == result.LocationNumber
+            && string.Equals(l.PlanetName, planetName, StringComparison.OrdinalIgnoreCase));
         _activeLocation = new ScanCircle(planetName, centerLat, centerLon, result.RadiusKm, _status.PlanetRadiusMeters.Value, result.LocationNumber);
         _locations.Add(_activeLocation);
         _lastSample = null;
